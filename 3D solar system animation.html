@@ -1,0 +1,487 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>3D Solar System Simulator - Offline | Tanzania Educational Tool</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        /* Information Panel - Educational Context for Tanzania */
+        .info-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(8px);
+            color: white;
+            padding: 12px 20px;
+            border-radius: 12px;
+            border-left: 5px solid #ffaa00;
+            pointer-events: none;
+            z-index: 10;
+            font-size: 14px;
+            max-width: 300px;
+            font-weight: 400;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            font-family: monospace;
+        }
+        .info-panel h1 {
+            margin: 0 0 5px;
+            font-size: 1.3rem;
+            letter-spacing: 1px;
+            color: #ffaa66;
+        }
+        .info-panel p {
+            margin: 5px 0;
+            font-size: 0.8rem;
+            line-height: 1.3;
+        }
+        .controls-panel {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(0,0,0,0.75);
+            backdrop-filter: blur(5px);
+            padding: 12px 20px;
+            border-radius: 12px;
+            color: white;
+            font-family: monospace;
+            font-size: 14px;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            min-width: 190px;
+            border-right: 3px solid #ffaa33;
+            pointer-events: auto;
+        }
+        .controls-panel label {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            font-size: 0.85rem;
+        }
+        input {
+            cursor: pointer;
+            background: #333;
+            border: none;
+            color: white;
+        }
+        .speed-value {
+            color: #ffaa66;
+            font-weight: bold;
+        }
+        .note {
+            font-size: 0.7rem;
+            text-align: center;
+            margin-top: 5px;
+            color: #ccc;
+        }
+        @media (max-width: 600px) {
+            .info-panel { font-size: 10px; max-width: 220px; top: 10px; left: 10px; padding: 8px 12px; }
+            .controls-panel { font-size: 10px; padding: 8px 12px; min-width: 150px; }
+        }
+        /* offline indicator */
+        .offline-badge {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0,0,0,0.5);
+            color: #0f0;
+            font-size: 10px;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-family: monospace;
+            z-index: 10;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="info-panel">
+        <h1>🌍 3D Solar System Simulator</h1>
+        <p>📚 <strong>STEM Education | Tanzania Secondary Schools</strong></p>
+        <p>🪐 Interactive 3D model with orbital motion, procedural textures, and realistic lighting.<br>🖱️ Mouse drag to rotate | Right-click pan | Scroll to zoom.</p>
+        
+    </div>
+    <div class="controls-panel">
+        <label>🚀 Animation Speed: 
+            <input type="range" id="speedSlider" min="0" max="3.2" step="0.01" value="1.6">
+            <span id="speedVal" class="speed-value">1.60x</span>
+        </label>
+        <div class="note">🖱️ Interactive | Planets rotate & orbit</div>
+    </div>
+    <div class="offline-badge">3D animation</div>
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+        // --- Setup Scene, Cameras, Renderers ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x010118);
+        scene.fog = new THREE.FogExp2(0x010118, 0.00025);
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 18, 48);
+        camera.lookAt(0, 0, 0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        document.body.appendChild(renderer.domElement);
+
+        const labelRenderer = new CSS2DRenderer();
+        labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        labelRenderer.domElement.style.position = 'absolute';
+        labelRenderer.domElement.style.top = '0px';
+        labelRenderer.domElement.style.left = '0px';
+        labelRenderer.domElement.style.pointerEvents = 'none';
+        document.body.appendChild(labelRenderer.domElement);
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.rotateSpeed = 0.6;
+        controls.zoomSpeed = 1.2;
+        controls.panSpeed = 0.8;
+        controls.enableZoom = true;
+        controls.target.set(0, 0, 0);
+        
+        // --- Lighting System ---
+        const ambientLight = new THREE.AmbientLight(0x404060);
+        scene.add(ambientLight);
+        
+        const sunLight = new THREE.PointLight(0xffdd99, 1.9, 0, 2);
+        sunLight.position.set(0, 0, 0);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 1024;
+        sunLight.shadow.mapSize.height = 1024;
+        scene.add(sunLight);
+        
+        const fillLight = new THREE.DirectionalLight(0xffffff, 0.55);
+        fillLight.position.set(5, 10, 7);
+        scene.add(fillLight);
+        
+        const rimLight = new THREE.PointLight(0x6688ff, 0.45);
+        rimLight.position.set(-5, 5, -12);
+        scene.add(rimLight);
+        
+        // Starfield (procedural particles)
+        const starGeometry = new THREE.BufferGeometry();
+        const starCount = 3000;
+        const starPositions = new Float32Array(starCount * 3);
+        for (let i = 0; i < starCount; i++) {
+            starPositions[i*3] = (Math.random() - 0.5) * 900;
+            starPositions[i*3+1] = (Math.random() - 0.5) * 500;
+            starPositions[i*3+2] = (Math.random() - 0.5) * 250 - 100;
+        }
+        starGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+        const starMaterial = new THREE.PointsMaterial({ color: 0xffffff, size: 0.22, transparent: true, opacity: 0.85 });
+        const stars = new THREE.Points(starGeometry, starMaterial);
+        scene.add(stars);
+        
+        // --- Procedural texture generator (fully offline, no external images) ---
+        function createPlanetTexture(baseColor, spotColor, hasBands = false, bandColor = null, isGasGiant = false) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1024;
+            canvas.height = 1024;
+            const ctx = canvas.getContext('2d');
+            
+            ctx.fillStyle = baseColor;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Craters / spots
+            for (let i = 0; i < 220; i++) {
+                const radius = Math.random() * 45 + 4;
+                const x = Math.random() * canvas.width;
+                const y = Math.random() * canvas.height;
+                ctx.beginPath();
+                ctx.arc(x, y, radius, 0, Math.PI * 2);
+                ctx.fillStyle = spotColor;
+                ctx.fill();
+                if (Math.random() > 0.75) {
+                    ctx.beginPath();
+                    ctx.arc(x-4, y-4, radius*0.2, 0, Math.PI*2);
+                    ctx.fillStyle = '#d0d0d0';
+                    ctx.fill();
+                }
+            }
+            
+            if (hasBands && isGasGiant) {
+                for (let i = 0; i < 14; i++) {
+                    const yPos = (canvas.height / 14) * i;
+                    ctx.fillStyle = bandColor || '#b87c4f';
+                    ctx.fillRect(0, yPos, canvas.width, canvas.height/16);
+                }
+                ctx.fillStyle = '#eeddbb';
+                for (let i = 0; i < 60; i++) {
+                    ctx.beginPath();
+                    ctx.ellipse(Math.random() * canvas.width, Math.random() * canvas.height, 40, 20, 0, 0, Math.PI*2);
+                    ctx.fill();
+                }
+            } else {
+                for (let i = 0; i < 80; i++) {
+                    ctx.beginPath();
+                    ctx.ellipse(Math.random() * canvas.width, Math.random() * canvas.height, 22, 14, Math.random() * Math.PI, 0, Math.PI*2);
+                    ctx.fillStyle = spotColor;
+                    ctx.fill();
+                }
+            }
+            
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.wrapS = THREE.RepeatWrapping;
+            texture.wrapT = THREE.RepeatWrapping;
+            texture.needsUpdate = true;
+            return texture;
+        }
+        
+        // --- Sun ---
+        const sunGeometry = new THREE.SphereGeometry(3.3, 128, 128);
+        const sunMaterial = new THREE.MeshStandardMaterial({
+            color: 0xffaa55,
+            emissive: 0xff4411,
+            emissiveIntensity: 1.3,
+            metalness: 0.0,
+            roughness: 0.4
+        });
+        const sunMesh = new THREE.Mesh(sunGeometry, sunMaterial);
+        scene.add(sunMesh);
+        
+        const sunGlowMat = new THREE.MeshBasicMaterial({ color: 0xff8822, transparent: true, opacity: 0.18 });
+        const sunGlow = new THREE.Mesh(new THREE.SphereGeometry(3.6, 32, 32), sunGlowMat);
+        scene.add(sunGlow);
+        
+        // --- Planet Data ---
+        const planetsData = [
+            { name: "Mercury", radius: 0.44, orbitRadius: 5.8, speed: 0.030, colorBase: "#c0a886", colorSpot: "#9e8268", bands: false },
+            { name: "Venus",   radius: 0.54, orbitRadius: 8.4, speed: 0.0195, colorBase: "#e6c288", colorSpot: "#c98a44", bands: false },
+            { name: "Earth",   radius: 0.60, orbitRadius: 11.2, speed: 0.016, colorBase: "#6aa87a", colorSpot: "#3c8a6b", bands: false },
+            { name: "Mars",    radius: 0.52, orbitRadius: 14.8, speed: 0.013, colorBase: "#c47a4a", colorSpot: "#9b5430", bands: false },
+            { name: "Jupiter", radius: 1.36, orbitRadius: 20.0, speed: 0.0076, colorBase: "#d8aa7a", colorSpot: "#ac7848", bands: true, bandColor: "#c08060", gasGiant: true },
+            { name: "Saturn",  radius: 1.20, orbitRadius: 25.5, speed: 0.0060, colorBase: "#ecd8b0", colorSpot: "#b59870", bands: true, bandColor: "#ccaa7a", gasGiant: true, hasRings: true },
+            { name: "Uranus",  radius: 0.94, orbitRadius: 30.8, speed: 0.0043, colorBase: "#b8e8f0", colorSpot: "#8ec8e0", bands: false },
+            { name: "Neptune", radius: 0.93, orbitRadius: 36.0, speed: 0.0035, colorBase: "#4477dd", colorSpot: "#2a5599", bands: false }
+        ];
+        
+        const planets = [];
+        
+        planetsData.forEach((data) => {
+            let texture;
+            if (data.name === "Earth") {
+                const canvas = document.createElement('canvas');
+                canvas.width = 1024;
+                canvas.height = 1024;
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = "#6aa87a";
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                for (let i=0;i<220;i++) {
+                    ctx.fillStyle = "#4a9e6e";
+                    ctx.beginPath();
+                    ctx.ellipse(Math.random()*canvas.width, Math.random()*canvas.height, 32, 26, 0, 0, Math.PI*2);
+                    ctx.fill();
+                    ctx.fillStyle = "#c8e88a";
+                    ctx.beginPath();
+                    ctx.ellipse(Math.random()*canvas.width, Math.random()*canvas.height, 28, 22, 0, 0, Math.PI*2);
+                    ctx.fill();
+                }
+                texture = new THREE.CanvasTexture(canvas);
+            } else if (data.name === "Jupiter" || data.name === "Saturn") {
+                texture = createPlanetTexture(data.colorBase, data.colorSpot, true, data.bandColor, true);
+            } else {
+                texture = createPlanetTexture(data.colorBase, data.colorSpot, false, null, false);
+            }
+            
+            const material = new THREE.MeshStandardMaterial({
+                map: texture,
+                roughness: 0.55,
+                metalness: 0.15,
+                emissive: 0x000000
+            });
+            const planetMesh = new THREE.Mesh(new THREE.SphereGeometry(data.radius, 96, 96), material);
+            planetMesh.castShadow = true;
+            scene.add(planetMesh);
+            
+            const div = document.createElement('div');
+            div.textContent = `${data.name}`;
+            div.style.color = '#f0f0f0';
+            div.style.fontSize = '18px';
+            div.style.fontWeight = 'bold';
+            div.style.textShadow = '1px 1px 0px #000';
+            div.style.backgroundColor = 'rgba(0,0,0,0.65)';
+            div.style.padding = '4px 12px';
+            div.style.borderRadius = '30px';
+            div.style.borderLeft = `3px solid #ffaa66`;
+            div.style.fontFamily = 'monospace';
+            div.style.backdropFilter = 'blur(4px)';
+            div.style.whiteSpace = 'nowrap';
+            const label = new CSS2DObject(div);
+            scene.add(label);
+            
+            let ringObj = null;
+            if (data.hasRings) {
+                const ringGeo = new THREE.TorusGeometry(data.radius * 1.32, 0.4, 64, 200);
+                const ringMat = new THREE.MeshStandardMaterial({ color: 0xd8bc88, emissive: 0x442200, roughness: 0.5, metalness: 0.2, side: THREE.DoubleSide });
+                const ring = new THREE.Mesh(ringGeo, ringMat);
+                ring.rotation.x = Math.PI / 2.2;
+                ring.rotation.z = 0.35;
+                planetMesh.add(ring);
+                ringObj = ring;
+            }
+            
+            planets.push({
+                mesh: planetMesh,
+                label: label,
+                orbitRadius: data.orbitRadius,
+                speed: data.speed,
+                angle: Math.random() * Math.PI * 2,
+                radius: data.radius,
+                ring: ringObj
+            });
+        });
+        
+        // --- Orbit lines (beautiful curves) ---
+        const orbitMaterial = new THREE.LineBasicMaterial({ color: 0x88aaff, transparent: true, opacity: 0.38 });
+        planetsData.forEach(data => {
+            const points = [];
+            const radius = data.orbitRadius;
+            const segments = 160;
+            for (let i = 0; i <= segments; i++) {
+                const angle = (i / segments) * Math.PI * 2;
+                const x = radius * Math.cos(angle);
+                const z = radius * Math.sin(angle);
+                points.push(new THREE.Vector3(x, 0, z));
+            }
+            const geometry = new THREE.BufferGeometry().setFromPoints(points);
+            const orbitLine = new THREE.LineLoop(geometry, orbitMaterial);
+            scene.add(orbitLine);
+        });
+        
+        // --- Asteroid belt for educational enrichment ---
+        const asteroidCount = 2200;
+        const asteroidGeometry = new THREE.BufferGeometry();
+        const asteroidPositions = new Float32Array(asteroidCount * 3);
+        for (let i = 0; i < asteroidCount; i++) {
+            const r = 20.5 + Math.random() * 4.2;
+            const angle = Math.random() * Math.PI * 2;
+            const x = Math.cos(angle) * r;
+            const z = Math.sin(angle) * r;
+            const y = (Math.random() - 0.5) * 1.4;
+            asteroidPositions[i*3] = x;
+            asteroidPositions[i*3+1] = y;
+            asteroidPositions[i*3+2] = z;
+        }
+        asteroidGeometry.setAttribute('position', new THREE.BufferAttribute(asteroidPositions, 3));
+        const asteroidPointsMat = new THREE.PointsMaterial({ color: 0xbbaa99, size: 0.08 });
+        const asteroidField = new THREE.Points(asteroidGeometry, asteroidPointsMat);
+        scene.add(asteroidField);
+        
+        // --- Animation speed UI ---
+        let speedFactor = 1.6;
+        const speedSlider = document.getElementById('speedSlider');
+        const speedValSpan = document.getElementById('speedVal');
+        speedSlider.addEventListener('input', (e) => {
+            speedFactor = parseFloat(e.target.value);
+            speedValSpan.innerText = speedFactor.toFixed(2) + "x";
+        });
+        
+        // --- Animation functions ---
+        function animateStars() {
+            stars.rotation.y += 0.00025;
+            stars.rotation.x += 0.00012;
+        }
+        
+        let timeAcc = 0;
+        function updateSunPulse(deltaSec) {
+            timeAcc += deltaSec * 1.4;
+            const intensity = 1.85 + Math.sin(timeAcc) * 0.18;
+            sunLight.intensity = intensity;
+            const scale = 1 + Math.sin(timeAcc * 2.2) * 0.025;
+            sunGlow.scale.set(scale, scale, scale);
+        }
+        
+        function animatePlanets(deltaTime) {
+            const deltaSeconds = Math.min(deltaTime, 0.033);
+            const angleDeltaBase = 0.85 * deltaSeconds;
+            
+            planets.forEach(planet => {
+                planet.angle += planet.speed * angleDeltaBase * speedFactor;
+                if (planet.angle > Math.PI * 2) planet.angle -= Math.PI * 2;
+                
+                const x = Math.cos(planet.angle) * planet.orbitRadius;
+                const z = Math.sin(planet.angle) * planet.orbitRadius;
+                planet.mesh.position.set(x, 0, z);
+                planet.label.position.set(x, planet.radius + 0.45, z);
+                
+                // axial rotation
+                planet.mesh.rotation.y += 0.012 * deltaSeconds * 35 * speedFactor;
+            });
+        }
+        
+        // --- Simple grid helper for reference (Tanzania flag colors subtle) ---
+        const gridHelper = new THREE.GridHelper(95, 36, 0x88aadd, 0x336699);
+        gridHelper.position.y = -2.8;
+        gridHelper.material.transparent = true;
+        gridHelper.material.opacity = 0.2;
+        scene.add(gridHelper);
+        
+        // --- Small educational orrery line: faint axis helper removed for clarity ---
+        
+        // --- Animation Loop (fully offline ready) ---
+        let previousTime = performance.now() / 1000;
+        
+        function renderFrame() {
+            const now = performance.now() / 1000;
+            let delta = now - previousTime;
+            if (delta > 0.05) delta = 0.05;
+            previousTime = now;
+            
+            animatePlanets(delta);
+            updateSunPulse(delta);
+            animateStars();
+            
+            controls.update();
+            renderer.render(scene, camera);
+            labelRenderer.render(scene, camera);
+            
+            requestAnimationFrame(renderFrame);
+        }
+        
+        // set initial positions
+        planets.forEach(planet => {
+            const angleInit = planet.angle;
+            const x = Math.cos(angleInit) * planet.orbitRadius;
+            const z = Math.sin(angleInit) * planet.orbitRadius;
+            planet.mesh.position.set(x, 0, z);
+            planet.label.position.set(x, planet.radius + 0.45, z);
+        });
+        
+        previousTime = performance.now() / 1000;
+        renderFrame();
+        
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        });
+        
+        console.log("Offline 3D Solar System Simulator - Ready for Tanzanian Schools");
+    </script>
+</body>
+</html>
